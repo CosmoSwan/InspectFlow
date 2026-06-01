@@ -1,0 +1,1289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>InspectFlow — Site walk to inspection report</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@400;500;600;700&family=Spline+Sans+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    /* Navy + cool neutrals */
+    --navy-900: #0a1c34;
+    --navy-800: #0e2647;
+    --navy-700: #143356;
+    --navy-600: #1c4a7e;
+    --navy-500: #2b66a8;
+    --ink: #0f1b2d;
+    --slate: #51637c;
+    --slate-light: #8294ab;
+    --line: #e3e9f1;
+    --line-soft: #eef2f7;
+    --bg: #f5f8fc;
+    --paper: #ffffff;
+
+    /* Condition ratings */
+    --good: #1f8a55;     --good-bg: #e7f4ec;
+    --fair: #b07d18;     --fair-bg: #faf1da;
+    --poor: #c1561c;     --poor-bg: #fbe9dd;
+    --safety: #c0392b;   --safety-bg: #fbe5e2;
+    --none: #6b7c93;     --none-bg: #eef2f7;
+
+    --sans: 'Spline Sans', system-ui, -apple-system, sans-serif;
+    --mono: 'Spline Sans Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+
+    --shadow-sm: 0 1px 2px rgba(13,33,58,0.06), 0 1px 3px rgba(13,33,58,0.05);
+    --shadow-md: 0 4px 16px rgba(13,33,58,0.08), 0 1px 4px rgba(13,33,58,0.05);
+    --shadow-lg: 0 18px 48px rgba(10,28,52,0.16);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: var(--sans);
+    color: var(--ink);
+    background: var(--bg);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  #root { min-height: 100vh; }
+
+  button { font-family: inherit; cursor: pointer; border: none; background: none; }
+  ::selection { background: rgba(43,102,168,0.18); }
+
+  .mono { font-family: var(--mono); }
+
+  .bullets li::before {
+    content: ""; position: absolute; left: 2px; top: 0.6em;
+    width: 5px; height: 5px; border-radius: 99px; background: var(--navy-500);
+  }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+    font-weight: 600; font-size: 15px; letter-spacing: -0.01em;
+    border-radius: 10px; padding: 13px 22px; transition: all .16s ease;
+    white-space: nowrap;
+  }
+  .btn-primary { background: var(--navy-600); color: #fff; box-shadow: var(--shadow-sm); }
+  .btn-primary:hover { background: var(--navy-700); transform: translateY(-1px); box-shadow: var(--shadow-md); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-ghost { background: #fff; color: var(--navy-700); border: 1px solid var(--line); }
+  .btn-ghost:hover { border-color: var(--navy-500); color: var(--navy-600); background: #fbfdff; }
+  .btn-lg { font-size: 17px; padding: 17px 30px; border-radius: 12px; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+
+  /* Spinner */
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinner {
+    width: 16px; height: 16px; border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.35); border-top-color: #fff;
+    animation: spin .7s linear infinite;
+  }
+  @keyframes fadeUp { from { transform: translateY(9px); } to { transform: none; } }
+  .fade-up { animation: fadeUp .45s cubic-bezier(.2,.7,.2,1) forwards; }
+  @media (prefers-reduced-motion: reduce) { .fade-up { animation: none; } }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .4; } }
+
+  /* Recording dot */
+  @keyframes recpulse { 0% { box-shadow: 0 0 0 0 rgba(192,57,43,.5);} 70%{ box-shadow:0 0 0 14px rgba(192,57,43,0);} 100%{box-shadow:0 0 0 0 rgba(192,57,43,0);} }
+
+  /* Print */
+  @media print {
+    @page { size: letter; margin: 0.6in; }
+    body { background: #fff; }
+    .no-print { display: none !important; }
+    .report-sheet { box-shadow: none !important; border: none !important; margin: 0 !important; max-width: none !important; }
+    .report-section { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+  <!-- ===================================================================
+       InspectFlow — single-file prototype.
+       Originally a Claude Design handoff (index.html + data/intake/report/app .jsx),
+       inlined here into one file so it runs as a static page with no build step.
+       The only AI plumbing change is the `window.claude` shim below: it calls the
+       real Anthropic API when you connect a key, and falls back to a baked sample
+       report otherwise so the demo always works. See README.md.
+       =================================================================== -->
+  <script type="text/babel">
+const { useState, useRef, useEffect, useCallback } = React;
+
+/* =========================================================================
+   DATA, AI PROMPT, AND REPORT GENERATION PIPELINE   (from data.jsx)
+   ========================================================================= */
+
+// The ten building systems every report covers, in inspection order.
+const SYSTEMS = [
+  { key: "Roof",       blurb: "Covering, flashing, gutters, drainage" },
+  { key: "Exterior",   blurb: "Siding, trim, grading, walkways" },
+  { key: "Foundation", blurb: "Structure, slab, crawlspace, basement" },
+  { key: "Plumbing",   blurb: "Supply, drains, water heater, fixtures" },
+  { key: "Electrical", blurb: "Panel, wiring, outlets, GFCI" },
+  { key: "HVAC",       blurb: "Heating, cooling, ducts, ventilation" },
+  { key: "Interior",   blurb: "Walls, ceilings, floors, windows, doors" },
+  { key: "Insulation", blurb: "Attic, walls, vapor barriers, ventilation" },
+  { key: "Fireplace",  blurb: "Firebox, chimney, flue, hearth" },
+  { key: "Garage",     blurb: "Door, opener, firewall, slab" },
+];
+
+const RATINGS = ["Good", "Fair", "Poor", "Safety Concern", "Not Inspected"];
+
+// Split into groups so each AI call stays well under the output token cap.
+const SYSTEM_GROUPS = [
+  ["Roof", "Exterior", "Foundation"],
+  ["Plumbing", "Electrical", "HVAC"],
+  ["Interior", "Insulation", "Fireplace", "Garage"],
+];
+
+// A realistic ~2 minute site-walk narration. Powers the "Try a sample" path so
+// the demo always works, even with no mic and no network for transcription.
+const SAMPLE_NARRATION = `Okay, starting the walkthrough at 4218 Cedar Hollow Lane, this is for the Patterson file. Today's date, inspecting the exterior first.
+
+Roof — asphalt shingle, looks like a three-tab, I'd estimate fifteen, maybe eighteen years old. There's granule loss across the south-facing slope and I can see two areas where shingles are lifting near the ridge. Flashing around the chimney is rusted and the sealant is cracked. Gutters are full of debris and there's a section on the northeast corner that's pulled away from the fascia. This roof is near end of life, recommend budgeting for replacement.
+
+Moving to the exterior. Fiber cement siding, generally good shape, couple spots of caulk failure around the front windows. Grading on the west side slopes toward the house, that's a concern for water intrusion. Front walkway has a trip hazard, the concrete has heaved about an inch at the second joint.
+
+Foundation — poured concrete, walked the perimeter and the crawlspace. I'm seeing a horizontal crack about four feet long on the east wall, that's a structural item, needs evaluation by an engineer. Otherwise the slab looks sound. There is some efflorescence in the crawlspace suggesting past moisture.
+
+Plumbing. Water heater is a forty gallon gas unit, manufacture date 2009, so it's past expected service life. No drip pan, no expansion tank. Supply lines are copper, in good condition. Found a slow drip under the kitchen sink at the P-trap. Water pressure tested fine.
+
+Electrical — this is important. The panel is a Federal Pacific Stab-Lok, those are a known fire hazard and should be flagged. Recommend replacement by a licensed electrician. Also found two outlets in the bathroom with no GFCI protection, and an open junction box in the garage with exposed wiring. That's a safety concern.
+
+HVAC. Gas furnace, runs, heats fine, filter is filthy and overdue. The AC condenser is older, about twelve years, fins are bent on one side but it's cooling. Ductwork in the attic has a disconnected run feeding the back bedroom.
+
+Interior. Generally well maintained. Some water staining on the ceiling in the back bedroom, consistent with that disconnected duct and possible roof issue, recommend monitoring. A couple windows are painted shut. Flooring is fine.
+
+Insulation in the attic is thin, looks like maybe R-19, undersized for this climate, recommend topping up. Bathroom exhaust fan is venting into the attic instead of outside, that needs correcting.
+
+Fireplace — wood burning, the firebox looks okay but the damper is rusted and won't fully close, and I did not get a clear view up the flue, recommend a level two chimney inspection.
+
+Garage looks good, door opener auto-reverse tested and works, firewall between garage and house is intact. That's the walkthrough.`;
+
+// ---- AI prompt builders ----------------------------------------------------
+
+function metaPrompt(transcript) {
+  return `You are a senior home inspector writing a formal inspection report from a field narration transcript. Extract report metadata and write the executive summary.
+
+Return ONLY valid JSON, no markdown, in this exact shape:
+{
+  "propertyAddress": "street address if clearly stated in the narration, otherwise null",
+  "clientName": "client or file name if mentioned, otherwise null",
+  "summary": "2-4 sentence professional executive summary of the property's overall condition, written in formal third-person inspection language. Lead with the most significant findings.",
+  "safetyFlags": ["short phrase for each distinct safety concern found, e.g. 'Federal Pacific electrical panel'"],
+  "topPriorities": ["3-5 short phrases naming the highest-priority repair items in order of importance"]
+}
+
+Rules: Only use facts present in the narration. Do not invent. If the address or client is not stated, use null. Use professional, neutral inspection language.
+
+NARRATION:
+"""${transcript}"""`;
+}
+
+function groupPrompt(transcript, systems) {
+  return `You are a senior home inspector writing the detailed findings for specific building systems, based only on this field narration transcript.
+
+Write findings for EXACTLY these systems: ${systems.join(", ")}.
+
+Return ONLY valid JSON, no markdown — an array with one object per system, in this exact shape:
+[
+  {
+    "system": "${systems[0]}",
+    "rating": "Good | Fair | Poor | Safety Concern | Not Inspected",
+    "findings": ["each distinct observation as one concise sentence in professional inspection language"],
+    "actions": ["each recommended action as one concise sentence; empty array if none"],
+    "repairs": [ { "item": "short repair description", "low": 250, "high": 600 } ]
+  }
+]
+
+Rules:
+- Base every finding strictly on the narration. Do NOT invent details.
+- If a system is not discussed at all, set rating to "Not Inspected", findings to ["This system was not addressed in the site walk narration."], actions to [], repairs to [].
+- Choose the rating by severity: "Safety Concern" overrides everything when a hazard is present (e.g. fire hazard, exposed wiring, no GFCI). "Poor" = end-of-life or significant defect. "Fair" = aging or minor defects. "Good" = sound.
+- Only include "repairs" cost estimates where the inspector described actual damage or a needed replacement. Use realistic US contractor ranges in whole dollars. Empty array if no repair is warranted.
+- Keep language formal, specific, and concise.
+
+NARRATION:
+"""${transcript}"""`;
+}
+
+// ---- JSON extraction (models sometimes wrap in prose / fences) --------------
+
+function extractJSON(text) {
+  if (!text) throw new Error("Empty AI response");
+  let t = text.trim().replace(/^```(?:json)?/i, "").replace(/```$/i, "").trim();
+  // Find the outermost JSON object or array.
+  const firstObj = t.indexOf("{"), firstArr = t.indexOf("[");
+  let start = -1, open = "{", close = "}";
+  if (firstArr !== -1 && (firstObj === -1 || firstArr < firstObj)) { start = firstArr; open = "["; close = "]"; }
+  else { start = firstObj; }
+  if (start === -1) throw new Error("No JSON found in response");
+  let depth = 0, end = -1, inStr = false, esc = false;
+  for (let i = start; i < t.length; i++) {
+    const c = t[i];
+    if (esc) { esc = false; continue; }
+    if (c === "\\") { esc = true; continue; }
+    if (c === '"') inStr = !inStr;
+    if (inStr) continue;
+    if (c === open) depth++;
+    else if (c === close) { depth--; if (depth === 0) { end = i; break; } }
+  }
+  if (end === -1) throw new Error("Unterminated JSON");
+  return JSON.parse(t.slice(start, end + 1));
+}
+
+async function callClaude(prompt, tries = 2) {
+  let lastErr;
+  for (let i = 0; i < tries; i++) {
+    try {
+      const raw = await window.claude.complete({ messages: [{ role: "user", content: prompt }] });
+      return extractJSON(raw);
+    } catch (e) { lastErr = e; }
+  }
+  throw lastErr;
+}
+
+// ---- Pipeline: transcript -> full report -----------------------------------
+// Runs the metadata call and all system-group calls in parallel, then assembles
+// a complete report with all ten systems in canonical order.
+
+async function generateReport(transcript, onProgress) {
+  const total = 1 + SYSTEM_GROUPS.length;
+  let done = 0;
+  const tick = () => { done++; onProgress && onProgress(done / total); };
+
+  const metaP = callClaude(metaPrompt(transcript)).then((r) => { tick(); return r; });
+  const groupPs = SYSTEM_GROUPS.map((g) =>
+    callClaude(groupPrompt(transcript, g)).then((r) => { tick(); return r; })
+  );
+
+  const [meta, ...groups] = await Promise.all([metaP, ...groupPs]);
+
+  // Flatten group results into a lookup, then rebuild in canonical order.
+  const bySystem = {};
+  groups.flat().forEach((s) => { if (s && s.system) bySystem[s.system] = s; });
+
+  const sections = SYSTEMS.map(({ key, blurb }) => {
+    const s = bySystem[key] || {};
+    return {
+      system: key,
+      blurb,
+      rating: RATINGS.includes(s.rating) ? s.rating : "Not Inspected",
+      findings: Array.isArray(s.findings) && s.findings.length ? s.findings
+        : ["This system was not addressed in the site walk narration."],
+      actions: Array.isArray(s.actions) ? s.actions : [],
+      repairs: Array.isArray(s.repairs) ? s.repairs.filter((r) => r && r.item) : [],
+    };
+  });
+
+  return {
+    propertyAddress: meta.propertyAddress || null,
+    clientName: meta.clientName || null,
+    summary: meta.summary || "",
+    safetyFlags: Array.isArray(meta.safetyFlags) ? meta.safetyFlags : [],
+    topPriorities: Array.isArray(meta.topPriorities) ? meta.topPriorities : [],
+    sections,
+    generatedAt: new Date(),
+  };
+}
+
+// ---- Small shared helpers --------------------------------------------------
+
+const RATING_STYLE = {
+  "Good":           { color: "var(--good)",   bg: "var(--good-bg)",   dot: "#1f8a55" },
+  "Fair":           { color: "var(--fair)",   bg: "var(--fair-bg)",   dot: "#b07d18" },
+  "Poor":           { color: "var(--poor)",   bg: "var(--poor-bg)",   dot: "#c1561c" },
+  "Safety Concern": { color: "var(--safety)", bg: "var(--safety-bg)", dot: "#c0392b" },
+  "Not Inspected":  { color: "var(--none)",   bg: "var(--none-bg)",   dot: "#6b7c93" },
+};
+
+function fmtMoney(n) {
+  return "$" + Math.round(n).toLocaleString("en-US");
+}
+function fmtDate(d) {
+  return d.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+}
+
+Object.assign(window, {
+  SYSTEMS, RATINGS, SYSTEM_GROUPS, SAMPLE_NARRATION,
+  generateReport, callClaude, extractJSON,
+  RATING_STYLE, fmtMoney, fmtDate,
+});
+
+/* =========================================================================
+   AI BACKEND SHIM  (new — replaces the design tool's window.claude helper)
+   - With a connected Anthropic key: calls the real API from the browser.
+   - Without one: returns a baked report for the sample walk so the board
+     demo always works offline. Novel transcripts ask for a key.
+   See README.md for the production note (move the key server-side).
+   ========================================================================= */
+const API_KEY_STORE = "inspectflow_api_key";
+const AI_MODEL = "claude-sonnet-4-6"; // latest Sonnet; change in one place if needed
+
+function getApiKey() { try { return localStorage.getItem(API_KEY_STORE) || ""; } catch (e) { return ""; } }
+
+async function realComplete(prompt, key) {
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-api-key": key,
+      "anthropic-version": "2023-06-01",
+      // Required for direct browser calls. The key is visible client-side —
+      // fine for a personal demo; production proxies this server-side.
+      "anthropic-dangerous-direct-browser-access": "true",
+    },
+    body: JSON.stringify({
+      model: AI_MODEL,
+      max_tokens: 2000,
+      messages: [{ role: "user", content: prompt }],
+    }),
+  });
+  if (!res.ok) {
+    let msg = "API error " + res.status;
+    try { const e = await res.json(); if (e && e.error && e.error.message) msg += " — " + e.error.message; } catch (_) {}
+    throw new Error(msg);
+  }
+  const data = await res.json();
+  return (data.content || []).map((b) => b.text || "").join("");
+}
+
+// ---- Baked sample report (matches SAMPLE_NARRATION) -------------------------
+const MOCK_META = {
+  propertyAddress: "4218 Cedar Hollow Lane",
+  clientName: "Patterson",
+  summary: "The property is generally serviceable but presents several significant findings that warrant prompt attention. Most urgent are two safety concerns: a Federal Pacific Stab-Lok electrical panel — a recognized fire hazard — and an approximately four-foot horizontal crack in the east foundation wall that requires evaluation by a structural engineer. The asphalt-shingle roof is near the end of its service life, and aging mechanical components including a past-service-life water heater and a disconnected attic duct will require near-term budgeting.",
+  safetyFlags: [
+    "Federal Pacific Stab-Lok electrical panel - known fire hazard",
+    "Bathroom outlets without GFCI protection",
+    "Open junction box in garage with exposed wiring",
+    "Concrete walkway trip hazard - one inch heave at joint",
+    "Fireplace damper rusted and non-functional",
+    "Bathroom exhaust venting into attic",
+  ],
+  topPriorities: [
+    "Replace the Federal Pacific electrical panel with a licensed electrician",
+    "Structural engineer evaluation of the east foundation wall crack",
+    "Budget for full roof replacement (near end of life)",
+    "Add GFCI protection to bathroom outlets",
+    "Replace the past-service-life water heater",
+  ],
+};
+
+const MOCK_GROUP_1 = [
+  {
+    system: "Roof",
+    rating: "Poor",
+    findings: [
+      "Asphalt three-tab shingle roof, estimated 15 to 18 years old, exhibiting granule loss across the south-facing slope.",
+      "Two areas of lifting shingles were observed near the ridge.",
+      "Chimney flashing is rusted with cracked sealant.",
+      "Gutters are obstructed with debris and a section at the northeast corner has separated from the fascia.",
+    ],
+    actions: [
+      "Budget for full roof replacement; the covering is near the end of its service life.",
+      "Clean and reattach gutters and reseal chimney flashing as interim measures.",
+    ],
+    repairs: [
+      { item: "Asphalt shingle roof replacement", low: 9000, high: 16000 },
+      { item: "Gutter cleaning and reattachment", low: 350, high: 900 },
+      { item: "Chimney flashing reseal", low: 300, high: 700 },
+    ],
+  },
+  {
+    system: "Exterior",
+    rating: "Fair",
+    findings: [
+      "Fiber cement siding is generally in good condition with isolated caulk failure around the front windows.",
+      "Grading on the west elevation slopes toward the structure, presenting a risk of water intrusion.",
+      "The front concrete walkway has heaved approximately one inch at the second joint, creating a trip hazard.",
+    ],
+    actions: [
+      "Re-grade the west side to direct surface water away from the foundation.",
+      "Repair or grind the heaved walkway joint and renew window caulking.",
+    ],
+    repairs: [
+      { item: "Regrading at west elevation", low: 800, high: 2500 },
+      { item: "Walkway trip-hazard repair", low: 400, high: 1200 },
+    ],
+  },
+  {
+    system: "Foundation",
+    rating: "Safety Concern",
+    findings: [
+      "Poured concrete foundation; an approximately four-foot horizontal crack was observed on the east wall.",
+      "The horizontal orientation is consistent with lateral loading and is considered a structural item requiring engineering evaluation.",
+      "Efflorescence in the crawlspace indicates prior moisture intrusion; the slab otherwise appears sound.",
+    ],
+    actions: [
+      "Engage a licensed structural engineer to evaluate the east wall crack prior to close.",
+      "Address crawlspace moisture sources and monitor the crack for further movement.",
+    ],
+    repairs: [
+      { item: "Structural engineer evaluation", low: 500, high: 1200 },
+      { item: "Foundation crack remediation (allowance)", low: 2500, high: 8000 },
+    ],
+  },
+];
+
+const MOCK_GROUP_2 = [
+  {
+    system: "Plumbing",
+    rating: "Fair",
+    findings: [
+      "Forty-gallon gas water heater manufactured in 2009, now past its expected service life.",
+      "The water heater lacks a drip pan and a thermal expansion tank.",
+      "Copper supply lines are in good condition and water pressure tested within normal range.",
+      "A slow drip was observed at the kitchen sink P-trap.",
+    ],
+    actions: [
+      "Replace the water heater and add a drip pan and expansion tank.",
+      "Repair the leaking P-trap at the kitchen sink.",
+    ],
+    repairs: [
+      { item: "Water heater replacement", low: 1400, high: 2600 },
+      { item: "Kitchen P-trap repair", low: 150, high: 350 },
+    ],
+  },
+  {
+    system: "Electrical",
+    rating: "Safety Concern",
+    findings: [
+      "The main panel is a Federal Pacific Stab-Lok, a type with a documented history of breakers failing to trip and a recognized fire hazard.",
+      "Two bathroom outlets lack GFCI protection.",
+      "An open junction box with exposed wiring was found in the garage.",
+    ],
+    actions: [
+      "Replace the Federal Pacific panel through a licensed electrician.",
+      "Add GFCI protection at all bathroom outlets and properly close the open junction box.",
+    ],
+    repairs: [
+      { item: "Electrical panel replacement", low: 2000, high: 4000 },
+      { item: "GFCI protection for bathroom outlets", low: 200, high: 500 },
+      { item: "Junction box correction", low: 150, high: 400 },
+    ],
+  },
+  {
+    system: "HVAC",
+    rating: "Fair",
+    findings: [
+      "Gas furnace operates and produces heat; the filter is heavily soiled and overdue for replacement.",
+      "The air-conditioning condenser is approximately twelve years old with bent fins on one side but is cooling.",
+      "A disconnected duct run in the attic is failing to serve the back bedroom.",
+    ],
+    actions: [
+      "Reconnect the attic duct serving the back bedroom and replace the furnace filter.",
+      "Service the aging condenser and straighten the damaged fins.",
+    ],
+    repairs: [
+      { item: "Attic duct reconnection", low: 300, high: 800 },
+      { item: "Furnace service and filter", low: 120, high: 350 },
+    ],
+  },
+];
+
+const MOCK_GROUP_3 = [
+  {
+    system: "Interior",
+    rating: "Fair",
+    findings: [
+      "Interior is generally well maintained with sound flooring.",
+      "Water staining on the back-bedroom ceiling is consistent with the disconnected attic duct and a possible roof-related source.",
+      "Several windows are painted shut.",
+    ],
+    actions: [
+      "Monitor the back-bedroom ceiling staining and correct the underlying duct and roof sources.",
+      "Free the painted-shut windows to restore operation and egress.",
+    ],
+    repairs: [
+      { item: "Ceiling stain repair (after source correction)", low: 250, high: 700 },
+    ],
+  },
+  {
+    system: "Insulation",
+    rating: "Poor",
+    findings: [
+      "Attic insulation is thin, estimated at approximately R-19 and undersized for the climate.",
+      "The bathroom exhaust fan terminates in the attic rather than to the exterior, introducing moisture into the attic.",
+    ],
+    actions: [
+      "Top up attic insulation to the recommended R-value for the region.",
+      "Re-route the bathroom exhaust to terminate outside the building envelope.",
+    ],
+    repairs: [
+      { item: "Attic insulation top-up", low: 1200, high: 3000 },
+      { item: "Bathroom exhaust re-vent to exterior", low: 250, high: 600 },
+    ],
+  },
+  {
+    system: "Fireplace",
+    rating: "Fair",
+    findings: [
+      "Wood-burning fireplace; the firebox appears serviceable but the damper is rusted and will not fully close.",
+      "A clear view up the flue could not be obtained during the walkthrough.",
+    ],
+    actions: [
+      "Repair or replace the damper so it seals fully.",
+      "Obtain a Level II chimney inspection to evaluate the flue.",
+    ],
+    repairs: [
+      { item: "Damper repair/replacement", low: 250, high: 700 },
+      { item: "Level II chimney inspection", low: 300, high: 600 },
+    ],
+  },
+  {
+    system: "Garage",
+    rating: "Good",
+    findings: [
+      "Garage door opener auto-reverse safety feature was tested and functions correctly.",
+      "The firewall between the garage and the living space is intact.",
+    ],
+    actions: [],
+    repairs: [],
+  },
+];
+
+async function mockComplete(prompt) {
+  // Simulate model/network latency so the processing screen is visible and the
+  // group calls finish staggered (progress bar advances).
+  await new Promise((r) => setTimeout(r, 450 + Math.random() * 650));
+  // The baked report only fits the sample walk. Anything else needs a real key.
+  if (!/cedar hollow/i.test(prompt)) {
+    throw new Error("Add your Anthropic API key (top right) to analyze a custom walk — or try the sample walk");
+  }
+  if (prompt.indexOf("Extract report metadata") !== -1) return JSON.stringify(MOCK_META);
+  if (prompt.indexOf("Roof, Exterior, Foundation") !== -1) return JSON.stringify(MOCK_GROUP_1);
+  if (prompt.indexOf("Plumbing, Electrical, HVAC") !== -1) return JSON.stringify(MOCK_GROUP_2);
+  if (prompt.indexOf("Interior, Insulation, Fireplace, Garage") !== -1) return JSON.stringify(MOCK_GROUP_3);
+  return "[]";
+}
+
+// Install the shim only if the design tool's real helper is absent, so this
+// same file still runs unchanged inside claude.ai/design.
+window.claude = window.claude || {};
+if (!window.claude.complete) {
+  window.claude.complete = async ({ messages }) => {
+    const prompt = messages[messages.length - 1].content;
+    const key = getApiKey();
+    return key ? realComplete(prompt, key) : mockComplete(prompt);
+  };
+}
+
+/* =========================================================================
+   API KEY CONTROL  (new — small on-brand affordance to connect a key)
+   ========================================================================= */
+function ApiKeyControl() {
+  const [key, setKey] = useState(getApiKey());
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState("");
+  const connected = !!key;
+
+  const save = () => {
+    const v = draft.trim();
+    if (v) { try { localStorage.setItem(API_KEY_STORE, v); } catch (e) {} setKey(v); }
+    setOpen(false); setDraft("");
+  };
+  const disconnect = () => {
+    try { localStorage.removeItem(API_KEY_STORE); } catch (e) {}
+    setKey(""); setOpen(false); setDraft("");
+  };
+
+  if (open) {
+    return (
+      <div style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <input
+          type="password" autoFocus value={draft} placeholder="sk-ant-…"
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") save(); if (e.key === "Escape") { setOpen(false); setDraft(""); } }}
+          style={{ width: 190, fontFamily: "var(--mono)", fontSize: 13, padding: "8px 10px",
+            border: "1px solid var(--navy-500)", borderRadius: 8, outline: "none", color: "var(--ink)" }}
+        />
+        <button className="btn btn-primary" style={{ padding: "8px 14px", fontSize: 13, borderRadius: 8 }} onClick={save}>Save</button>
+        {connected && <button onClick={disconnect} style={{ fontSize: 13, fontWeight: 600, color: "var(--safety)" }}>Disconnect</button>}
+        <button onClick={() => { setOpen(false); setDraft(""); }} style={{ fontSize: 13, fontWeight: 600, color: "var(--slate)" }}>Cancel</button>
+      </div>
+    );
+  }
+  return (
+    <button onClick={() => setOpen(true)} title={connected ? "Anthropic API key connected — click to change" : "Connect your Anthropic API key for live AI analysis"}
+      style={{ display: "inline-flex", alignItems: "center", gap: 7, fontSize: 13, fontWeight: 600,
+        color: connected ? "var(--good)" : "var(--slate)",
+        border: "1px solid " + (connected ? "transparent" : "var(--line)"),
+        background: connected ? "var(--good-bg)" : "#fff",
+        borderRadius: 99, padding: "6px 12px" }}>
+      <span style={{ width: 7, height: 7, borderRadius: 99, background: connected ? "var(--good)" : "var(--slate-light)" }}></span>
+      {connected ? "AI connected" : "Connect Claude API key"}
+    </button>
+  );
+}
+
+/* =========================================================================
+   INTAKE — Landing, Recorder, Transcript review   (from intake.jsx)
+   ========================================================================= */
+
+const Logo = ({ light }) => (
+  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+    <div style={{
+      width: 30, height: 30, borderRadius: 8,
+      background: light ? "#fff" : "var(--navy-600)",
+      display: "grid", placeItems: "center", flexShrink: 0,
+      boxShadow: "var(--shadow-sm)",
+    }}>
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
+        <path d="M3 11.5L12 4l9 7.5" stroke={light ? "var(--navy-700)" : "#fff"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+        <path d="M6 10v9h12v-9" stroke={light ? "var(--navy-700)" : "#fff"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+        <path d="M9.5 14.5l1.8 1.8 3.5-3.6" stroke={light ? "var(--navy-700)" : "#fff"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+      </svg>
+    </div>
+    <span style={{ fontWeight: 700, fontSize: 18, letterSpacing: "-0.02em", color: light ? "#fff" : "var(--navy-800)" }}>
+      Inspect<span style={{ opacity: .62 }}>Flow</span>
+    </span>
+  </div>
+);
+
+/* ---------------------------------------------------------------- Landing */
+function Landing({ onUpload, onRecord, onSample }) {
+  const fileRef = useRef(null);
+  const pickFile = () => fileRef.current && fileRef.current.click();
+  const onFile = (e) => { const f = e.target.files[0]; if (f) onUpload(f); };
+
+  return (
+    <div className="fade-up" style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+      <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 14, flexWrap: "wrap", padding: "22px 32px", maxWidth: 1120, margin: "0 auto", width: "100%" }}>
+        <Logo />
+        <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
+          <span className="mono" style={{ fontSize: 12.5, color: "var(--slate)", letterSpacing: "-0.01em" }}>
+            Field audio → inspection report
+          </span>
+          <ApiKeyControl />
+        </div>
+      </header>
+
+      <main style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "40px 24px 56px" }}>
+        <div className="mono" style={{ fontSize: 12.5, fontWeight: 500, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--navy-500)", marginBottom: 26 }}>
+          For home inspectors
+        </div>
+        <h1 style={{ fontSize: "clamp(32px, 4.4vw, 52px)", lineHeight: 1.12, letterSpacing: "-0.03em", margin: 0, maxWidth: 820, fontWeight: 700, color: "var(--ink)" }}>
+          Walk the property.<br/>
+          Talk through what you see.<br/>
+          <span style={{ color: "var(--navy-600)" }}>Get a professional report.</span>
+        </h1>
+        <p style={{ fontSize: 18, color: "var(--slate)", maxWidth: 540, lineHeight: 1.5, marginTop: 24, marginBottom: 40 }}>
+          No typing in the field. No nights spent formatting. Record your site walk,
+          and InspectFlow drafts a structured, system-by-system report in under a minute.
+        </p>
+
+        <input ref={fileRef} type="file" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg" style={{ display: "none" }} onChange={onFile} />
+        <button className="btn btn-primary btn-lg" onClick={pickFile} style={{ minWidth: 280 }}>
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L7 9m5-5l5 5" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M4 17v2a1 1 0 001 1h14a1 1 0 001-1v-2" stroke="#fff" strokeWidth="2" strokeLinecap="round"/></svg>
+          Upload Site Walk Audio
+        </button>
+
+        <div style={{ display: "flex", alignItems: "center", gap: 18, marginTop: 18, color: "var(--slate-light)", fontSize: 14 }}>
+          <button onClick={onRecord} style={{ color: "var(--navy-600)", fontWeight: 600, fontSize: 14.5, display: "inline-flex", alignItems: "center", gap: 7 }}>
+            <span style={{ width: 8, height: 8, borderRadius: 99, background: "var(--safety)" }}></span>
+            Record in browser
+          </button>
+          <span style={{ width: 1, height: 14, background: "var(--line)" }}></span>
+          <button onClick={onSample} style={{ color: "var(--slate)", fontWeight: 600, fontSize: 14.5 }}>
+            Try a sample walk
+          </button>
+        </div>
+
+        <div className="mono" style={{ marginTop: 16, fontSize: 12.5, color: "var(--slate-light)" }}>
+          Accepts mp3, m4a, wav · audio never leaves your account
+        </div>
+      </main>
+
+      <footer className="no-print" style={{ borderTop: "1px solid var(--line)", background: "#fff" }}>
+        <div style={{ maxWidth: 1120, margin: "0 auto", padding: "20px 32px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+          <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
+            <span style={{ fontSize: 22, fontWeight: 700, color: "var(--navy-800)", letterSpacing: "-0.02em" }}>$29</span>
+            <span style={{ color: "var(--slate)", fontSize: 15 }}>/ report</span>
+            <span style={{ background: "var(--good-bg)", color: "var(--good)", fontWeight: 600, fontSize: 13, padding: "4px 10px", borderRadius: 99 }}>First one free</span>
+          </div>
+          <div className="mono" style={{ fontSize: 12, color: "var(--slate-light)" }}>No login required · 10 building systems · PDF export</div>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+/* --------------------------------------------------------------- Recorder */
+function Recorder({ onDone, onCancel }) {
+  const [state, setState] = useState("idle"); // idle | recording | denied
+  const [seconds, setSeconds] = useState(0);
+  const [live, setLive] = useState("");      // interim + final transcript
+  const finalRef = useRef("");
+  const recRef = useRef(null);
+  const mediaRef = useRef(null);
+  const timerRef = useRef(null);
+  const supportsSpeech = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+
+  const stopAll = useCallback(() => {
+    clearInterval(timerRef.current);
+    try { recRef.current && recRef.current.stop(); } catch (e) {}
+    try { mediaRef.current && mediaRef.current.getTracks().forEach((t) => t.stop()); } catch (e) {}
+  }, []);
+
+  useEffect(() => () => stopAll(), [stopAll]);
+
+  const start = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaRef.current = stream;
+      // MediaRecorder captures the actual audio (used for the player / upload).
+      try {
+        const mr = new MediaRecorder(stream);
+        const chunks = [];
+        mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+        mr.start();
+        recRef.current = mr;
+      } catch (e) {}
+
+      // Web Speech API does the live transcription.
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (SR) {
+        const sr = new SR();
+        sr.continuous = true; sr.interimResults = true; sr.lang = "en-US";
+        sr.onresult = (ev) => {
+          let interim = "";
+          for (let i = ev.resultIndex; i < ev.results.length; i++) {
+            const r = ev.results[i];
+            if (r.isFinal) finalRef.current += r[0].transcript + " ";
+            else interim += r[0].transcript;
+          }
+          setLive(finalRef.current + interim);
+        };
+        sr.onerror = () => {};
+        sr.onend = () => { if (mediaRef.current && state === "recording") { try { sr.start(); } catch (e) {} } };
+        sr.start();
+        recRef.current = recRef.current || sr;
+        recRef.current.__sr = sr;
+      }
+      setState("recording");
+      timerRef.current = setInterval(() => setSeconds((s) => s + 1), 1000);
+    } catch (e) {
+      setState("denied");
+    }
+  };
+
+  const finish = () => {
+    stopAll();
+    const text = (finalRef.current || live).trim();
+    onDone(text);
+  };
+
+  const mm = String(Math.floor(seconds / 60)).padStart(2, "0");
+  const ss = String(seconds % 60).padStart(2, "0");
+
+  return (
+    <Shell onCancel={onCancel} title="Record site walk">
+      <div style={{ textAlign: "center", padding: "8px 0 4px" }}>
+        <div style={{
+          width: 92, height: 92, borderRadius: "50%", margin: "0 auto 22px",
+          display: "grid", placeItems: "center",
+          background: state === "recording" ? "var(--safety-bg)" : "var(--none-bg)",
+          animation: state === "recording" ? "recpulse 1.8s infinite" : "none",
+        }}>
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none">
+            <rect x="9" y="2" width="6" height="12" rx="3" fill={state === "recording" ? "var(--safety)" : "var(--slate)"} />
+            <path d="M5 11a7 7 0 0014 0M12 18v3" stroke={state === "recording" ? "var(--safety)" : "var(--slate)"} strokeWidth="2" strokeLinecap="round"/>
+          </svg>
+        </div>
+
+        {state === "idle" && (
+          <>
+            <p style={{ color: "var(--slate)", fontSize: 15.5, maxWidth: 380, margin: "0 auto 24px", lineHeight: 1.5 }}>
+              Narrate your walkthrough naturally — call out each system, the conditions you see, and any concerns. We transcribe as you talk.
+            </p>
+            <button className="btn btn-primary btn-lg" onClick={start}>Start recording</button>
+            {!supportsSpeech && (
+              <p className="mono" style={{ fontSize: 12, color: "var(--slate-light)", marginTop: 16 }}>
+                Live transcription works best in Chrome. You can also paste your transcript on the next screen.
+              </p>
+            )}
+          </>
+        )}
+
+        {state === "denied" && (
+          <>
+            <p style={{ color: "var(--safety)", fontSize: 15.5, maxWidth: 380, margin: "0 auto 20px" }}>
+              Microphone access was blocked. Allow mic access, or go back and upload an audio file instead.
+            </p>
+            <button className="btn btn-ghost" onClick={onCancel}>Back</button>
+          </>
+        )}
+
+        {state === "recording" && (
+          <>
+            <div className="mono" style={{ fontSize: 34, fontWeight: 600, letterSpacing: "0.02em", color: "var(--navy-800)" }}>{mm}:{ss}</div>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 8, color: "var(--safety)", fontWeight: 600, fontSize: 13.5, margin: "8px 0 18px" }}>
+              <span style={{ width: 9, height: 9, borderRadius: 99, background: "var(--safety)", animation: "pulse 1.2s infinite" }}></span>
+              Recording
+            </div>
+            <div style={{
+              textAlign: "left", background: "var(--bg)", border: "1px solid var(--line)", borderRadius: 12,
+              padding: "16px 18px", minHeight: 110, maxHeight: 220, overflowY: "auto",
+              fontSize: 15, lineHeight: 1.6, color: live ? "var(--ink)" : "var(--slate-light)",
+            }}>
+              {live || "Listening… start describing what you see."}
+            </div>
+            <button className="btn btn-primary btn-lg" onClick={finish} style={{ marginTop: 20 }} disabled={!live.trim()}>
+              Stop &amp; generate report
+            </button>
+          </>
+        )}
+      </div>
+    </Shell>
+  );
+}
+
+/* ------------------------------------------------------- Transcript review */
+function TranscriptReview({ initial, source, onGenerate, onCancel }) {
+  const [text, setText] = useState(initial || "");
+  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+
+  return (
+    <Shell onCancel={onCancel} title="Review transcript" wide>
+      {source === "upload" && (
+        <div style={{ display: "flex", gap: 12, alignItems: "flex-start", background: "var(--none-bg)", border: "1px solid var(--line)", borderRadius: 10, padding: "12px 14px", marginBottom: 16 }}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" style={{ flexShrink: 0, marginTop: 1 }}><circle cx="12" cy="12" r="9" stroke="var(--navy-500)" strokeWidth="2"/><path d="M12 8h.01M11 12h1v4h1" stroke="var(--navy-500)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
+          <div style={{ fontSize: 13.5, color: "var(--slate)", lineHeight: 1.5 }}>
+            <strong style={{ color: "var(--navy-700)" }}>Audio received.</strong> In production, InspectFlow transcribes the file automatically (server-side speech-to-text). For this demo, review or paste the transcript below — or load the sample site walk.
+          </div>
+        </div>
+      )}
+      <textarea
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="Your site walk narration appears here. Edit anything before generating the report…"
+        style={{
+          width: "100%", minHeight: 300, resize: "vertical", borderRadius: 12,
+          border: "1px solid var(--line)", padding: "18px 20px", fontSize: 15.5, lineHeight: 1.65,
+          fontFamily: "var(--sans)", color: "var(--ink)", outline: "none", background: "#fff",
+        }}
+        onFocus={(e) => (e.target.style.borderColor = "var(--navy-500)")}
+        onBlur={(e) => (e.target.style.borderColor = "var(--line)")}
+      />
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 14, flexWrap: "wrap", gap: 12 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+          <span className="mono" style={{ fontSize: 12.5, color: "var(--slate-light)" }}>{words} words</span>
+          <button onClick={() => setText(window.SAMPLE_NARRATION)} style={{ fontSize: 13.5, fontWeight: 600, color: "var(--navy-600)" }}>Load sample site walk</button>
+        </div>
+        <button className="btn btn-primary" onClick={() => onGenerate(text.trim())} disabled={words < 8}>
+          Generate report
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M5 12h14m-6-6l6 6-6 6" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
+        </button>
+      </div>
+    </Shell>
+  );
+}
+
+/* ------------------------------------------------------------- Modal shell */
+function Shell({ children, onCancel, title, wide }) {
+  return (
+    <div className="fade-up" style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+      <header style={{ borderBottom: "1px solid var(--line)", background: "#fff" }}>
+        <div style={{ maxWidth: 1120, margin: "0 auto", padding: "16px 32px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+          <Logo />
+          <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
+            <ApiKeyControl />
+            <button onClick={onCancel} style={{ color: "var(--slate)", fontWeight: 600, fontSize: 14, display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M15 18l-6-6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
+              Cancel
+            </button>
+          </div>
+        </div>
+      </header>
+      <main style={{ flex: 1, display: "grid", placeItems: "center", padding: "40px 24px" }}>
+        <div style={{ width: "100%", maxWidth: wide ? 740 : 520, background: "#fff", border: "1px solid var(--line)", borderRadius: 18, padding: wide ? "30px 32px" : "34px 32px", boxShadow: "var(--shadow-lg)" }}>
+          <h2 style={{ margin: "0 0 22px", fontSize: 21, fontWeight: 700, letterSpacing: "-0.02em", color: "var(--navy-800)", textAlign: wide ? "left" : "center" }}>{title}</h2>
+          {children}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+Object.assign(window, { Logo, Landing, Recorder, TranscriptReview, Shell, ApiKeyControl });
+
+/* =========================================================================
+   PROCESSING + REPORT DOCUMENT + PDF EXPORT   (from report.jsx)
+   ========================================================================= */
+
+/* ------------------------------------------------------------ Processing */
+function Processing({ progress }) {
+  const steps = [
+    "Transcribing & parsing narration",
+    "Extracting property details",
+    "Analyzing Roof, Exterior, Foundation",
+    "Analyzing Plumbing, Electrical, HVAC",
+    "Analyzing Interior, Insulation, Fireplace, Garage",
+    "Compiling report & cost estimates",
+  ];
+  const active = Math.min(steps.length - 1, Math.floor(progress * steps.length));
+  return (
+    <div className="fade-up" style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24 }}>
+      <div style={{ width: "100%", maxWidth: 460, textAlign: "center" }}>
+        <div style={{ width: 56, height: 56, margin: "0 auto 26px", position: "relative" }}>
+          <div className="spinner" style={{ width: 56, height: 56, borderWidth: 3, borderColor: "var(--line)", borderTopColor: "var(--navy-600)" }}></div>
+        </div>
+        <h2 style={{ fontSize: 22, fontWeight: 700, letterSpacing: "-0.02em", color: "var(--navy-800)", margin: "0 0 6px" }}>Building your report</h2>
+        <p style={{ color: "var(--slate)", fontSize: 15, margin: "0 0 26px" }}>Claude is reviewing the walkthrough, system by system.</p>
+
+        <div style={{ height: 6, background: "var(--line-soft)", borderRadius: 99, overflow: "hidden", marginBottom: 24 }}>
+          <div style={{ height: "100%", width: `${Math.max(6, progress * 100)}%`, background: "var(--navy-600)", borderRadius: 99, transition: "width .5s ease" }}></div>
+        </div>
+
+        <div style={{ textAlign: "left", display: "flex", flexDirection: "column", gap: 11 }}>
+          {steps.map((s, i) => {
+            const done = i < active, cur = i === active;
+            return (
+              <div key={i} style={{ display: "flex", alignItems: "center", gap: 11, opacity: i <= active ? 1 : 0.4, transition: "opacity .3s" }}>
+                <span style={{ width: 18, height: 18, borderRadius: 99, flexShrink: 0, display: "grid", placeItems: "center",
+                  background: done ? "var(--good)" : cur ? "var(--navy-600)" : "var(--line)" }}>
+                  {done ? <svg width="11" height="11" viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4L19 7" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                    : cur ? <span style={{ width: 7, height: 7, borderRadius: 99, background: "#fff", animation: "pulse 1s infinite" }}></span> : null}
+                </span>
+                <span style={{ fontSize: 14.5, color: cur ? "var(--navy-800)" : "var(--ink)", fontWeight: cur ? 600 : 400 }}>{s}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* --------------------------------------------------------- Report pieces */
+function RatingBadge({ rating, size }) {
+  const s = window.RATING_STYLE[rating] || window.RATING_STYLE["Not Inspected"];
+  return (
+    <span style={{
+      display: "inline-flex", alignItems: "center", gap: 7, background: s.bg, color: s.color,
+      fontWeight: 600, fontSize: size === "lg" ? 13.5 : 12.5, padding: size === "lg" ? "6px 13px" : "4px 10px",
+      borderRadius: 99, letterSpacing: "-0.01em", whiteSpace: "nowrap",
+    }}>
+      <span style={{ width: 7, height: 7, borderRadius: 99, background: s.dot }}></span>
+      {rating}
+    </span>
+  );
+}
+
+function ReportSection({ section, index }) {
+  const repairs = section.repairs || [];
+  return (
+    <section className="report-section" style={{ borderTop: "1px solid var(--line)", padding: "22px 0" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }}>
+        <div style={{ display: "flex", gap: 14, alignItems: "baseline" }}>
+          <span className="mono" style={{ fontSize: 12.5, color: "var(--slate-light)", fontWeight: 500, minWidth: 22 }}>{String(index + 1).padStart(2, "0")}</span>
+          <div>
+            <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, letterSpacing: "-0.02em", color: "var(--navy-800)" }}>{section.system}</h3>
+            <div className="mono" style={{ fontSize: 11.5, color: "var(--slate-light)", marginTop: 3 }}>{section.blurb}</div>
+          </div>
+        </div>
+        <RatingBadge rating={section.rating} size="lg" />
+      </div>
+
+      <div style={{ paddingLeft: 36, marginTop: 14 }}>
+        <div style={{ display: "grid", gridTemplateColumns: section.actions.length ? "1fr 1fr" : "1fr", gap: 28 }}>
+          <div>
+            <Label>Findings</Label>
+            <ul className="bullets" style={listStyle}>
+              {section.findings.map((f, i) => <li key={i} style={liStyle}>{f}</li>)}
+            </ul>
+          </div>
+          {section.actions.length > 0 && (
+            <div>
+              <Label>Recommended actions</Label>
+              <ul className="bullets" style={listStyle}>
+                {section.actions.map((a, i) => <li key={i} style={liStyle}>{a}</li>)}
+              </ul>
+            </div>
+          )}
+        </div>
+
+        {repairs.length > 0 && (
+          <div style={{ marginTop: 16, background: "var(--bg)", border: "1px solid var(--line)", borderRadius: 10, padding: "12px 16px" }}>
+            <Label>Estimated repair cost</Label>
+            <div style={{ display: "flex", flexDirection: "column", gap: 7, marginTop: 8 }}>
+              {repairs.map((r, i) => (
+                <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 14, fontSize: 14 }}>
+                  <span style={{ color: "var(--ink)" }}>{r.item}</span>
+                  <span className="mono" style={{ color: "var(--navy-700)", fontWeight: 600, whiteSpace: "nowrap" }}>
+                    {window.fmtMoney(r.low)}–{window.fmtMoney(r.high)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+const Label = ({ children }) => (
+  <div className="mono" style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.07em", textTransform: "uppercase", color: "var(--slate-light)" }}>{children}</div>
+);
+const listStyle = { margin: "8px 0 0", padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 7 };
+const liStyle = { fontSize: 14.5, lineHeight: 1.55, color: "var(--ink)", paddingLeft: 16, position: "relative" };
+
+/* ------------------------------------------------------------- Report doc */
+function Report({ report, onNew }) {
+  const [inspector, setInspector] = useState("");
+  const [printing, setPrinting] = useState(false);
+
+  // Roll up all repair estimates.
+  const totals = report.sections.reduce((acc, s) => {
+    (s.repairs || []).forEach((r) => { acc.low += +r.low || 0; acc.high += +r.high || 0; });
+    return acc;
+  }, { low: 0, high: 0 });
+
+  const counts = window.RATINGS.reduce((m, r) => { m[r] = 0; return m; }, {});
+  report.sections.forEach((s) => { counts[s.rating]++; });
+
+  const exportPDF = () => {
+    setPrinting(true);
+    setTimeout(() => { window.print(); setPrinting(false); }, 60);
+  };
+
+  return (
+    <div style={{ minHeight: "100vh", background: "var(--bg)" }}>
+      {/* Toolbar */}
+      <div className="no-print" style={{ position: "sticky", top: 0, zIndex: 10, background: "rgba(255,255,255,0.86)", backdropFilter: "blur(10px)", borderBottom: "1px solid var(--line)" }}>
+        <div style={{ maxWidth: 880, margin: "0 auto", padding: "13px 24px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <Logo />
+          <div style={{ display: "flex", gap: 10 }}>
+            <button className="btn btn-ghost" onClick={onNew}>New report</button>
+            <button className="btn btn-primary" onClick={exportPDF}>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v6H8z" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
+              Export PDF
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div style={{ maxWidth: 880, margin: "0 auto", padding: "28px 24px 72px" }}>
+        <div className="report-sheet" style={{ background: "var(--paper)", border: "1px solid var(--line)", borderRadius: 14, boxShadow: "var(--shadow-md)", padding: "0", overflow: "hidden" }}>
+
+          {/* Report header band */}
+          <div style={{ background: "var(--navy-800)", color: "#fff", padding: "30px 40px 26px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 20, flexWrap: "wrap" }}>
+              <div style={{ minWidth: 0 }}>
+                <div className="mono" style={{ fontSize: 11.5, letterSpacing: "0.12em", textTransform: "uppercase", color: "rgba(255,255,255,0.6)", marginBottom: 10 }}>Property Inspection Report</div>
+                <h1 style={{ margin: 0, fontSize: 26, fontWeight: 700, letterSpacing: "-0.02em", lineHeight: 1.18 }}>
+                  {report.propertyAddress || "Address not stated in narration"}
+                </h1>
+                {report.clientName && <div style={{ marginTop: 8, fontSize: 14.5, color: "rgba(255,255,255,0.72)" }}>Prepared for {report.clientName}</div>}
+              </div>
+            </div>
+            <div style={{ display: "flex", gap: 32, marginTop: 22, flexWrap: "wrap" }}>
+              <HeaderField label="Inspection date" value={window.fmtDate(report.generatedAt)} />
+              <HeaderField label="Inspector" editable value={inspector} placeholder="Your name" onChange={setInspector} />
+              <HeaderField label="Systems reviewed" value={`${report.sections.filter(s=>s.rating!=="Not Inspected").length} of 10`} />
+            </div>
+          </div>
+
+          <div style={{ padding: "28px 40px 36px" }}>
+            {/* Safety banner */}
+            {report.safetyFlags.length > 0 && (
+              <div style={{ background: "var(--safety-bg)", border: "1px solid #f1c9c2", borderRadius: 12, padding: "16px 18px", marginBottom: 24, display: "flex", gap: 14 }}>
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" style={{ flexShrink: 0, marginTop: 1 }}><path d="M12 3l9 16H3l9-16z" stroke="var(--safety)" strokeWidth="2" strokeLinejoin="round"/><path d="M12 10v4m0 3h.01" stroke="var(--safety)" strokeWidth="2" strokeLinecap="round"/></svg>
+                <div>
+                  <div style={{ fontWeight: 700, color: "var(--safety)", fontSize: 15, letterSpacing: "-0.01em" }}>Safety concerns flagged — address promptly</div>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
+                    {report.safetyFlags.map((f, i) => (
+                      <span key={i} style={{ background: "#fff", border: "1px solid #f1c9c2", color: "var(--safety)", fontSize: 13, fontWeight: 500, padding: "5px 11px", borderRadius: 99 }}>{f}</span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Summary */}
+            <div style={{ marginBottom: 24 }}>
+              <Label>Executive summary</Label>
+              <p style={{ fontSize: 16, lineHeight: 1.62, color: "var(--ink)", margin: "9px 0 0" }}>{report.summary}</p>
+            </div>
+
+            {/* Snapshot row: rating distribution + cost */}
+            <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 20, alignItems: "stretch", marginBottom: 8, background: "var(--bg)", border: "1px solid var(--line)", borderRadius: 12, padding: "16px 20px" }}>
+              <div>
+                <Label>Condition snapshot</Label>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
+                  {window.RATINGS.filter(r => counts[r] > 0).map((r) => (
+                    <span key={r} style={{ display: "inline-flex", alignItems: "center", gap: 7, fontSize: 13, color: "var(--slate)" }}>
+                      <RatingBadge rating={r} /> <b className="mono" style={{ color: "var(--navy-700)" }}>×{counts[r]}</b>
+                    </span>
+                  ))}
+                </div>
+              </div>
+              {totals.high > 0 && (
+                <div style={{ borderLeft: "1px solid var(--line)", paddingLeft: 20, textAlign: "right", minWidth: 150 }}>
+                  <Label>Est. repair budget</Label>
+                  <div className="mono" style={{ fontSize: 19, fontWeight: 600, color: "var(--navy-800)", marginTop: 8, letterSpacing: "-0.01em" }}>
+                    {window.fmtMoney(totals.low)}–{window.fmtMoney(totals.high)}
+                  </div>
+                  <div style={{ fontSize: 11.5, color: "var(--slate-light)", marginTop: 2 }}>across flagged items</div>
+                </div>
+              )}
+            </div>
+
+            {/* Top priorities */}
+            {report.topPriorities.length > 0 && (
+              <div style={{ marginTop: 16 }}>
+                <Label>Priority items</Label>
+                <ol style={{ margin: "10px 0 0", paddingLeft: 0, listStyle: "none", display: "grid", gap: 8 }}>
+                  {report.topPriorities.map((p, i) => (
+                    <li key={i} style={{ display: "flex", gap: 12, alignItems: "baseline", fontSize: 14.5, color: "var(--ink)" }}>
+                      <span className="mono" style={{ color: "var(--navy-500)", fontWeight: 600, fontSize: 13 }}>{String(i + 1).padStart(2, "0")}</span>
+                      {p}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
+
+            {/* Sections */}
+            <div style={{ marginTop: 26 }}>
+              <Label>System-by-system findings</Label>
+              <div style={{ marginTop: 4 }}>
+                {report.sections.map((s, i) => <ReportSection key={s.system} section={s} index={i} />)}
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div style={{ borderTop: "2px solid var(--navy-800)", marginTop: 28, paddingTop: 16, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+              <div className="mono" style={{ fontSize: 11, color: "var(--slate-light)", lineHeight: 1.6, maxWidth: 520 }}>
+                Generated by InspectFlow from a recorded site walk. This report reflects conditions observed and described at the time of inspection and is not a warranty. Cost estimates are preliminary ranges, not bids.
+              </div>
+              <Logo />
+            </div>
+          </div>
+        </div>
+
+        <div className="no-print" style={{ textAlign: "center", marginTop: 20 }}>
+          <span className="mono" style={{ fontSize: 12.5, color: "var(--slate-light)" }}>
+            First report free · additional reports $29 each
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function HeaderField({ label, value, editable, placeholder, onChange }) {
+  return (
+    <div>
+      <div className="mono" style={{ fontSize: 10.5, letterSpacing: "0.1em", textTransform: "uppercase", color: "rgba(255,255,255,0.5)", marginBottom: 5 }}>{label}</div>
+      {editable ? (
+        <input value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)}
+          style={{ background: "transparent", border: "none", borderBottom: "1px solid rgba(255,255,255,0.25)", color: "#fff", fontSize: 15, fontWeight: 500, fontFamily: "var(--sans)", padding: "2px 0", outline: "none", width: 150 }} />
+      ) : (
+        <div style={{ fontSize: 15, fontWeight: 500, color: "#fff" }}>{value}</div>
+      )}
+    </div>
+  );
+}
+
+Object.assign(window, { Processing, Report, RatingBadge, ReportSection });
+
+/* =========================================================================
+   APP STATE MACHINE + MOUNT   (from app.jsx)
+   stages: landing -> recording -> transcript -> processing -> report
+   ========================================================================= */
+
+function App() {
+  const [stage, setStage] = useState("landing");
+  const [transcript, setTranscript] = useState("");
+  const [source, setSource] = useState(null); // 'upload' | 'record' | 'sample'
+  const [progress, setProgress] = useState(0);
+  const [report, setReport] = useState(null);
+  const [error, setError] = useState(null);
+
+  const reset = () => {
+    setStage("landing"); setTranscript(""); setSource(null);
+    setProgress(0); setReport(null); setError(null);
+  };
+
+  // Upload: we can't run real STT in-browser, so route to the transcript
+  // editor pre-seeded with the sample (clearly labeled in the UI).
+  const handleUpload = (file) => {
+    setSource("upload");
+    setTranscript(window.SAMPLE_NARRATION);
+    setStage("transcript");
+  };
+  const handleSample = () => {
+    setSource("sample");
+    setTranscript(window.SAMPLE_NARRATION);
+    setStage("transcript");
+  };
+  const handleRecordDone = (text) => {
+    setSource("record");
+    setTranscript(text);
+    setStage("transcript");
+  };
+
+  const runGeneration = async (text) => {
+    setTranscript(text);
+    setStage("processing");
+    setProgress(0.04);
+    setError(null);
+    // Gentle progress drift so the bar moves even between completed calls.
+    let drift = 0.04;
+    const driftTimer = setInterval(() => { drift = Math.min(drift + 0.015, 0.9); setProgress((p) => Math.max(p, drift)); }, 700);
+    try {
+      const r = await window.generateReport(text, (p) => setProgress((prev) => Math.max(prev, p * 0.96)));
+      clearInterval(driftTimer);
+      setProgress(1);
+      setReport(r);
+      setTimeout(() => setStage("report"), 350);
+    } catch (e) {
+      clearInterval(driftTimer);
+      console.error(e);
+      setError(e && e.message ? e.message : "Generation failed");
+      setStage("transcript");
+    }
+  };
+
+  if (stage === "landing")
+    return <Landing onUpload={handleUpload} onRecord={() => { setSource("record"); setStage("recording"); }} onSample={handleSample} />;
+
+  if (stage === "recording")
+    return <Recorder onDone={handleRecordDone} onCancel={reset} />;
+
+  if (stage === "transcript")
+    return (
+      <>
+        {error && (
+          <div className="no-print" style={{ position: "fixed", top: 16, left: "50%", transform: "translateX(-50%)", zIndex: 50, background: "var(--safety-bg)", color: "var(--safety)", border: "1px solid #f1c9c2", padding: "10px 18px", borderRadius: 99, fontSize: 13.5, fontWeight: 600, boxShadow: "var(--shadow-md)", maxWidth: "92vw", textAlign: "center" }}>
+            {error}
+          </div>
+        )}
+        <TranscriptReview initial={transcript} source={source} onGenerate={runGeneration} onCancel={reset} />
+      </>
+    );
+
+  if (stage === "processing")
+    return <Processing progress={progress} />;
+
+  if (stage === "report" && report)
+    return <Report report={report} onNew={reset} />;
+
+  return null;
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
